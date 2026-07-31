@@ -1,0 +1,17 @@
+{
+  "name": "BROKEN: aggregation dropped rows \u2014 ran once, saw 40 of 120",
+  "expect": "fail",
+  "regime": "aggregate",
+  "table": {
+    "rows": 120,
+    "cols": 6
+  },
+  "rows_seen": 40,
+  "agent": {
+    "executions": 1,
+    "items_in": 1,
+    "context_chars": 5200
+  },
+  "context_budget": 12000,
+  "answer": "Across the table, 2 orders are overdue."
+}

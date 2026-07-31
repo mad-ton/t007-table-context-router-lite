@@ -1,0 +1,308 @@
+{
+  "id": "T007LiteTableCtx01",
+  "name": "T007 — AI Agent Table Context Router & Audit Kit (Lite)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "when-clicking-test-workflow",
+      "name": "When clicking Test workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sample table fixture — 12 rows, plain JS so the kit runs with NO credentials.\n// This is a DESIGN STAND-IN for a real table source. A live Google Sheets node\n// has NOT been tested against this kit, so swapping one in is untested by us —\n// treat it as the intended design, not a verified result.\nconst rows = [];\nfor (let i = 1; i <= 12; i++) {\n  rows.push({ json: {\n    invoice: `INV-44${String(60 + i).padStart(2,'0')}`,\n    customer: `Customer ${i}`,\n    amount: 100 * i,\n    status: i % 4 === 0 ? 'overdue' : 'paid',\n  }});\n}\nreturn rows;"
+      },
+      "id": "sample-table-12-rows",
+      "name": "Sample Table (12 rows)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// BROKEN PATTERN — this is the defect the kit exists for.\n// 12 items arrive, so every downstream node (including an AI Agent) runs 12\n// TIMES, each seeing ONE row. The agent then reports on a single row while the\n// prompt asked about the table — or claims it \"needs access\" to data it already\n// has.\n// AUDIT: executions = number of items in = 12, rows_seen per run = 1.\nconst all = $input.all();\nreturn [{ json: {\n  name: 'BROKEN: rows entered the agent as separate items',\n  regime: 'aggregate',\n  expect: 'fail',\n  table: { rows: 12, cols: 4 },\n  rows_seen: 1,\n  agent: { executions: all.length, items_in: all.length,\n           context_chars: JSON.stringify(all[0].json).length },\n  context_budget: 12000,\n  answer: 'This row is overdue.',\n}}];"
+      },
+      "id": "broken---rows-as-n-items",
+      "name": "BROKEN — rows as N items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "data"
+      },
+      "id": "aggregate-all-rows",
+      "name": "Aggregate all rows",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// FIXED — AGGREGATE REGIME.\n// The Aggregate node collapsed 12 items into ONE, so the agent executes once\n// with the whole table in context.\n// USE THIS WHEN the table is small/bounded and the assembled context fits your\n// model's window. See the regime note.\nconst items = $input.all();\nconst table = items[0].json.data || [];\nconst context = JSON.stringify(table);\nreturn [{ json: {\n  name: 'FIXED: aggregate regime, whole table in one execution',\n  regime: 'aggregate',\n  expect: 'pass',\n  table: { rows: table.length, cols: 4 },\n  rows_seen: table.length,\n  agent: { executions: 1, items_in: 1, context_chars: context.length },\n  context_budget: 12000,\n  answer: `Across all ${table.length} rows, 3 orders are overdue.`,\n}}];"
+      },
+      "id": "fixed---aggregate-regime",
+      "name": "FIXED — aggregate regime",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "data"
+      },
+      "id": "aggregate-for-tool",
+      "name": "Aggregate for tool",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// FIXED — QUERY-TOOL REGIME.\n// The agent does NOT receive the table. It calls a tool that returns only the\n// rows it asked for. n8n's own official template says why:\n//   \"Because models have a context window ... we can't pass the whole Google\n//    Sheet to GPT - at least not for big sheets.\"\n// USE THIS WHEN the table is large or unbounded, or the user drives lookups.\n// AUDIT: tool_called + input shape + returned rows + returned fact used.\nconst items = $input.all();\nconst table = items[0].json.data || [];\nconst slice = table.filter(r => r.status === 'overdue');\nconst context = JSON.stringify(slice);\nreturn [{ json: {\n  name: 'FIXED: query-tool regime, only the requested slice',\n  regime: 'query_tool',\n  expect: 'pass',\n  table: { rows: table.length, cols: 4 },\n  rows_seen: table.length,\n  agent: { executions: 1, items_in: 1, context_chars: context.length },\n  context_budget: 12000,\n  tool: { called: true,\n          input_shape: { column: 'status', value: 'overdue' },\n          expected_input_shape: { column: 'status', value: 'overdue' },\n          returned_rows: slice.length,\n          sentinel: slice.length ? slice[0].invoice : null },\n  answer: slice.length\n    ? `${slice.length} invoices are overdue; the oldest is ${slice[0].invoice}.`\n    : 'No overdue invoices.',\n}}];"
+      },
+      "id": "fixed---query-tool-regime",
+      "name": "FIXED — query-tool regime",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        100,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// AUDIT OUTPUT — the proof, not the vibes.\n// Emits exactly the observable fields the kit claims, and nothing about the\n// model's reasoning. Feed these traces to the harness:\n//     node src/run.js --dir scenarios/lite\nconst t = $input.first().json;\nconst budget = t.context_budget ?? 12000;\nconst chars  = t.agent?.context_chars ?? 0;\nreturn [{ json: {\n  scenario:        t.name,\n  selected_regime: t.regime,\n  rows_in:         t.table?.rows ?? null,\n  rows_seen:       t.rows_seen ?? null,\n  agent_runs:      t.agent?.executions ?? null,\n  context_chars:   chars,\n  context_budget:  budget,\n  within_budget:   chars <= budget,\n  tool_called:     t.tool?.called ?? null,\n  returned_rows:   t.tool?.returned_rows ?? null,\n  // The boundary rule, evaluated rather than asserted in prose:\n  regime_advice:   chars > budget\n      ? 'CONTEXT EXCEEDS BUDGET — use the query-tool regime, not aggregate'\n      : 'context fits — aggregate is appropriate at this table size',\n}}];"
+      },
+      "id": "audit-output",
+      "name": "Audit output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## AI Agent Table Context Router & Audit Kit\n\n**The problem:** spreadsheet rows enter an AI Agent as N separate items, so the agent runs once per row — or sees only the first one — and then reports on a fraction of your table, or claims it needs access to data it already has.\n\n**Two public answers exist and they contradict each other:**\n- the community says *aggregate every row into one item*\n- n8n's own template says *\\\"we can't pass the whole Google Sheet to GPT — at least not for big sheets\\\"*\n\n**Both are right, at different table sizes.** Nothing tells you which one you are in. That is what this kit is for.",
+        "height": 300,
+        "width": 620,
+        "color": 7
+      },
+      "id": "note---what-this-is",
+      "name": "Note - what this is",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### BROKEN — start here\n\n12 rows leave the table node as **12 items**. Every downstream node runs 12 times, each seeing ONE row.\n\nSymptoms you will recognise:\n- \\\"the agent only reads the first row\\\"\n- \\\"it runs once per row instead of once over the table\\\"\n- \\\"it says it needs access to the sheet it already has\\\"\n\n**Audit shows:** `agent_runs: 12`, `rows_seen: 1`.",
+        "height": 240,
+        "width": 380,
+        "color": 3
+      },
+      "id": "note---broken",
+      "name": "Note - broken",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### FIX A — AGGREGATE REGIME\n\nThe **Aggregate** node collapses 12 items into one, so the agent executes **once** with the whole table.\n\n**Use when:** the table is small or bounded AND the assembled context fits your model's window.\n\n**Audit shows:** `agent_runs: 1`, `rows_seen: 12`, `within_budget: true`.\n\n⚠️ This is the fix most answers stop at — and it **silently degrades as the sheet grows**. That is why Fix B exists.",
+        "height": 240,
+        "width": 380,
+        "color": 4
+      },
+      "id": "note---aggregate-regime",
+      "name": "Note - aggregate regime",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### FIX B — QUERY-TOOL REGIME\n\nThe agent never receives the table. It calls a tool that returns **only the rows it asked for**.\n\n**Use when:** the table is large or unbounded, or the user drives lookups.\n\n**Audit shows:** `tool_called: true`, the input shape, `returned_rows`, and that the returned fact appears in the answer — called + returned + **used**.\n\nA tool call that happened and was then ignored is not evidence of anything.",
+        "height": 260,
+        "width": 380,
+        "color": 5
+      },
+      "id": "note---query-tool-regime",
+      "name": "Note - query tool regime",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### THE BOUNDARY — what you are actually buying\n\n`Audit output` emits `context_chars` vs `context_budget` and tells you which regime you are in:\n\n- within budget → **aggregate** is appropriate\n- over budget → **switch to query-tool**\n\nRun the traces through the harness:\n```\nnode src/run.js --dir scenarios/lite\n```\n10 scenarios: 2 pass, **8 fail on purpose**. A checker that cannot fail is worthless.\n\n**Claim guardrail:** this proves the agent *executed once with N rows in context*, or *called the tool and used the returned fact*. It does **not** read the model's mind and does not claim your agent is \\\"reliable\\\".",
+        "height": 320,
+        "width": 420,
+        "color": 6
+      },
+      "id": "note---the-boundary",
+      "name": "Note - the boundary",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        380,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Deliberately NOT in this kit\n\n**Tool visually connected but unavailable** — that is n8n editor state. Refresh / reconnect / recreate the tool node. This kit does not patch it.\n\n**Agent ignores the tool because memory answers first** — that is a retrieval-honesty problem, not a table-context one. Use an eval harness (see T005).\n\nOne kit, one root cause.",
+        "height": 260,
+        "width": 360,
+        "color": 3
+      },
+      "id": "note---not-in-scope",
+      "name": "Note - not in scope",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking Test workflow": {
+      "main": [
+        [
+          {
+            "node": "Sample Table (12 rows)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample Table (12 rows)": {
+      "main": [
+        [
+          {
+            "node": "BROKEN — rows as N items",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Aggregate all rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Aggregate for tool",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate all rows": {
+      "main": [
+        [
+          {
+            "node": "FIXED — aggregate regime",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate for tool": {
+      "main": [
+        [
+          {
+            "node": "FIXED — query-tool regime",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BROKEN — rows as N items": {
+      "main": [
+        [
+          {
+            "node": "Audit output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FIXED — aggregate regime": {
+      "main": [
+        [
+          {
+            "node": "Audit output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FIXED — query-tool regime": {
+      "main": [
+        [
+          {
+            "node": "Audit output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "instanceId": "t007-lite"
+  },
+  "tags": []
+}

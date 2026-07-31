@@ -1,0 +1,17 @@
+{
+  "name": "BROKEN: Sheets rows entered as N items \u2014 agent ran once per row",
+  "expect": "fail",
+  "regime": "aggregate",
+  "table": {
+    "rows": 12,
+    "cols": 5
+  },
+  "rows_seen": 1,
+  "agent": {
+    "executions": 12,
+    "items_in": 12,
+    "context_chars": 160
+  },
+  "context_budget": 12000,
+  "answer": "This row is overdue."
+}

@@ -1,0 +1,30 @@
+{
+  "name": "BROKEN: query-tool regime but the slice itself blew the budget",
+  "expect": "fail",
+  "regime": "query_tool",
+  "table": {
+    "rows": 8400,
+    "cols": 11
+  },
+  "rows_seen": 8400,
+  "agent": {
+    "executions": 1,
+    "items_in": 1,
+    "context_chars": 94000
+  },
+  "context_budget": 12000,
+  "tool": {
+    "called": true,
+    "input_shape": {
+      "column": "status",
+      "value": "any"
+    },
+    "expected_input_shape": {
+      "column": "status",
+      "value": "any"
+    },
+    "returned_rows": 8400,
+    "sentinel": "INV-4471"
+  },
+  "answer": "INV-4471 is among the overdue invoices."
+}

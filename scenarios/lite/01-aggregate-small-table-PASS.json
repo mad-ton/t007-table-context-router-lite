@@ -1,0 +1,17 @@
+{
+  "name": "Aggregate regime, small table \u2014 the fixed pattern",
+  "expect": "pass",
+  "regime": "aggregate",
+  "table": {
+    "rows": 12,
+    "cols": 5
+  },
+  "rows_seen": 12,
+  "agent": {
+    "executions": 1,
+    "items_in": 1,
+    "context_chars": 1840
+  },
+  "context_budget": 12000,
+  "answer": "Across all 12 rows, 3 orders are overdue."
+}

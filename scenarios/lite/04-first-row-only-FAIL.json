@@ -1,0 +1,17 @@
+{
+  "name": "BROKEN: agent ran once but only the first row reached it",
+  "expect": "fail",
+  "regime": "aggregate",
+  "table": {
+    "rows": 12,
+    "cols": 5
+  },
+  "rows_seen": 1,
+  "agent": {
+    "executions": 1,
+    "items_in": 1,
+    "context_chars": 150
+  },
+  "context_budget": 12000,
+  "answer": "There is 1 order and it is overdue."
+}

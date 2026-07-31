@@ -1,0 +1,21 @@
+{
+  "name": "BROKEN: query-tool regime but the agent never called the tool",
+  "expect": "fail",
+  "regime": "query_tool",
+  "table": {
+    "rows": 8400,
+    "cols": 11
+  },
+  "rows_seen": 8400,
+  "agent": {
+    "executions": 1,
+    "items_in": 1,
+    "context_chars": 420
+  },
+  "context_budget": 12000,
+  "tool": {
+    "called": false,
+    "returned_rows": 0
+  },
+  "answer": "I don't have access to that spreadsheet."
+}

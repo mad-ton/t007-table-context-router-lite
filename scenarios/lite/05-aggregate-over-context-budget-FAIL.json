@@ -1,0 +1,17 @@
+{
+  "name": "BROKEN: aggregate chosen for a large table \u2014 THE REGIME BOUNDARY",
+  "expect": "fail",
+  "regime": "aggregate",
+  "table": {
+    "rows": 8400,
+    "cols": 11
+  },
+  "rows_seen": 8400,
+  "agent": {
+    "executions": 1,
+    "items_in": 1,
+    "context_chars": 486300
+  },
+  "context_budget": 12000,
+  "answer": "(truncated)"
+}
