@@ -77,7 +77,13 @@ Each negative isolates **one** failure mode, so a red line names the actual defe
 ```bash
 node tests/harness.test.js    # 27 assertions on the checks themselves
 node tests/template.test.js   # 7 assertions on the shipped workflow itself
+node tests/copy.test.js       # asserts this README's own honesty disclosures
 ```
+
+That last one is not a typo. It sweeps every shipped file for claims this kit is
+not entitled to make — including the two disclosures below about live Google
+Sheets and the absent AI Agent node — and fails if any of them go missing. A
+claim I can quietly delete is not a commitment.
 
 ---
 
